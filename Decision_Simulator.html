@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Can We Afford Another? — Decision Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,900&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F5F0E6;
+    --paper-deep: #ECE5D5;
+    --surface: #FFFEFB;
+    --ink: #1B1B1B;
+    --ink-soft: #4A4640;
+    --rule: #D4CCB8;
+    --gray: #8B8580;
+    --forest: #2D5F4C;
+    --amber: #C97B3D;
+    --brick: #A23B2D;
+    --highlight: #F4D88C;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--paper); color: var(--ink); font-family: 'Manrope', sans-serif; -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh; padding: 48px 24px 96px; }
+
+  /* Layout */
+  .frame {
+    max-width: 1100px;
+    margin: 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    box-shadow: 0 30px 80px -40px rgba(0,0,0,0.15), 0 1px 0 rgba(0,0,0,0.02);
+  }
+  .header {
+    padding: 56px 64px 40px;
+    border-bottom: 1px solid var(--rule);
+    background: linear-gradient(180deg, var(--paper-deep) 0%, var(--surface) 100%);
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--brick) 0%, var(--amber) 50%, var(--forest) 100%);
+  }
+  .eyebrow {
+    font-family: 'Manrope', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--brick);
+    margin-bottom: 18px;
+  }
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: clamp(36px, 5vw, 56px);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin-bottom: 16px;
+    font-variation-settings: 'opsz' 144, 'SOFT' 30;
+  }
+  h1 em {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--brick);
+  }
+  .subtitle {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 18px;
+    color: var(--ink-soft);
+    max-width: 640px;
+    line-height: 1.5;
+  }
+  .disclaimer-strip {
+    margin-top: 28px;
+    padding: 14px 18px;
+    background: rgba(162, 59, 45, 0.06);
+    border-left: 3px solid var(--brick);
+    font-family: 'Manrope', sans-serif;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+    max-width: 760px;
+  }
+  .disclaimer-strip strong {
+    color: var(--brick);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  /* Two-column body */
+  .body-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.3fr;
+    gap: 0;
+  }
+  @media (max-width: 880px) {
+    .body-grid { grid-template-columns: 1fr; }
+    .header { padding: 40px 28px 32px; }
+    .controls, .results { padding: 32px 28px !important; }
+  }
+  .controls {
+    padding: 48px 48px 48px 64px;
+    border-right: 1px solid var(--rule);
+    background: var(--surface);
+  }
+  .results {
+    padding: 48px 64px 48px 48px;
+    background: var(--surface);
+  }
+
+  /* Section labels */
+  .section {
+    margin-bottom: 36px;
+  }
+  .section-label {
+    font-family: 'Fraunces', serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--rule);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .section-label .num {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 400;
+    color: var(--brick);
+    font-size: 14px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* Decision picker */
+  .scenario-picker {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .scenario-btn {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    padding: 14px 14px;
+    text-align: left;
+    cursor: pointer;
+    font-family: 'Manrope', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-soft);
+    transition: all 0.18s ease;
+    line-height: 1.3;
+  }
+  .scenario-btn:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
+  .scenario-btn.active {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+  .scenario-btn .label-tag {
+    display: block;
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--gray);
+    margin-bottom: 2px;
+  }
+  .scenario-btn.active .label-tag { color: var(--highlight); }
+
+  /* Sliders */
+  .slider-row {
+    margin-bottom: 24px;
+  }
+  .slider-row:last-child { margin-bottom: 0; }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+  }
+  .slider-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .slider-value {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 18px;
+    color: var(--brick);
+  }
+  .slider-help {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 12px;
+    color: var(--gray);
+    line-height: 1.4;
+    margin-bottom: 10px;
+  }
+  input[type=range] {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    background: var(--rule);
+    outline: none;
+    border-radius: 0;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--ink);
+    cursor: pointer;
+    border: 3px solid var(--surface);
+    box-shadow: 0 0 0 1px var(--ink), 0 4px 8px rgba(0,0,0,0.15);
+    transition: transform 0.12s ease;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+  input[type=range]::-webkit-slider-thumb:active { background: var(--brick); }
+  input[type=range]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--ink);
+    cursor: pointer;
+    border: 3px solid var(--surface);
+    box-shadow: 0 0 0 1px var(--ink), 0 4px 8px rgba(0,0,0,0.15);
+  }
+
+  /* Family inputs */
+  .input-row {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px dotted var(--rule);
+  }
+  .input-row:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+  .input-row label {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .input-row input[type=number] {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    padding: 8px 12px;
+    font-family: 'Manrope', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+    text-align: right;
+    outline: none;
+    transition: border-color 0.15s;
+    width: 100%;
+  }
+  .input-row input[type=number]:focus {
+    border-color: var(--ink);
+    background: var(--surface);
+  }
+  details summary {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after {
+    content: ' ↓';
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 12px;
+    color: var(--gray);
+  }
+  details[open] summary::after { content: ' ↑'; }
+
+  /* Verdict banner */
+  .verdict {
+    padding: 32px 32px;
+    background: var(--ink);
+    color: var(--paper);
+    margin-bottom: 32px;
+    position: relative;
+    transition: background 0.4s ease;
+  }
+  .verdict.go { background: var(--forest); }
+  .verdict.caution { background: var(--amber); }
+  .verdict.stop { background: var(--brick); }
+  .verdict-eyebrow {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    opacity: 0.7;
+    margin-bottom: 10px;
+  }
+  .verdict-text {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 32px;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    font-variation-settings: 'opsz' 144;
+  }
+  .verdict-sub {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 16px;
+    margin-top: 12px;
+    opacity: 0.9;
+    line-height: 1.4;
+  }
+  .verdict-disclaimer {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,0.2);
+    font-family: 'Manrope', sans-serif;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    opacity: 0.75;
+  }
+
+  /* Stat cards */
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    margin-bottom: 32px;
+  }
+  .stat {
+    background: var(--surface);
+    padding: 20px 18px;
+  }
+  .stat-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 8px;
+  }
+  .stat-value {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 28px;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    margin-bottom: 4px;
+    font-variation-settings: 'opsz' 144;
+  }
+  .stat-sub {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 12px;
+    color: var(--gray);
+  }
+  .stat-value.warn { color: var(--brick); }
+  .stat-value.good { color: var(--forest); }
+
+  /* Charts */
+  .chart-block { margin-bottom: 32px; }
+  .chart-title {
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .chart-sub {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 12px;
+    color: var(--gray);
+    margin-bottom: 14px;
+  }
+  .chart {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    padding: 16px;
+  }
+
+  /* Insight callout */
+  .insight {
+    border-left: 3px solid var(--brick);
+    padding: 16px 20px;
+    background: linear-gradient(90deg, rgba(162,59,45,0.05) 0%, transparent 100%);
+    margin-top: 20px;
+  }
+  .insight-label {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 12px;
+    color: var(--brick);
+    margin-bottom: 6px;
+  }
+  .insight-body {
+    font-size: 14px;
+    color: var(--ink);
+    line-height: 1.55;
+  }
+
+  /* Footer */
+  .footer {
+    padding: 24px 64px;
+    border-top: 1px solid var(--rule);
+    background: var(--paper);
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 12px;
+    color: var(--gray);
+    line-height: 1.5;
+    text-align: center;
+  }
+  .footer strong { color: var(--ink-soft); font-style: normal; font-weight: 600; }
+
+  /* Animations */
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .frame { animation: fade-up 0.6s ease-out; }
+  .verdict { animation: fade-up 0.5s ease-out 0.1s both; }
+  .stat { animation: fade-up 0.5s ease-out both; }
+  .stat:nth-child(1) { animation-delay: 0.15s; }
+  .stat:nth-child(2) { animation-delay: 0.20s; }
+  .stat:nth-child(3) { animation-delay: 0.25s; }
+  .chart-block { animation: fade-up 0.5s ease-out 0.3s both; }
+</style>
+</head>
+<body>
+
+<div class="frame">
+
+  <header class="header">
+    <div class="eyebrow">A 2026 Decision Simulator</div>
+    <h1>Can we afford <em>another</em>?</h1>
+    <p class="subtitle">Drag the levers. Watch the math change. Built for parents staring down 2026's hardest questions — kids, eldercare, layoffs, the bigger house. No accounts. No data leaves your browser.</p>
+    <div class="disclaimer-strip">
+      <strong>Not financial advice.</strong> This is a directional decision-support tool, not personalized guidance. Numbers are commonly cited industry estimates and should be reviewed with your financial advisor, accountant, or bank before any major decision.
+    </div>
+  </header>
+
+  <div class="body-grid">
+
+    <!-- LEFT: Controls -->
+    <div class="controls">
+
+      <div class="section">
+        <div class="section-label">
+          <span>The Decision</span>
+          <span class="num">i.</span>
+        </div>
+        <div class="scenario-picker">
+          <button class="scenario-btn active" data-scenario="kid">
+            <span class="label-tag">Scenario</span>
+            Another kid
+          </button>
+          <button class="scenario-btn" data-scenario="parent">
+            <span class="label-tag">Scenario</span>
+            Mom moves in
+          </button>
+          <button class="scenario-btn" data-scenario="layoff">
+            <span class="label-tag">Scenario</span>
+            AI layoff risk
+          </button>
+          <button class="scenario-btn" data-scenario="house">
+            <span class="label-tag">Scenario</span>
+            Bigger house
+          </button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">
+          <span>Your Levers</span>
+          <span class="num">ii.</span>
+        </div>
+        <div id="sliders"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">
+          <span>Your Family</span>
+          <span class="num">iii.</span>
+        </div>
+        <details>
+          <summary style="font-size: 13px; color: var(--ink-soft); margin-bottom: 12px;">
+            Adjust starting values
+          </summary>
+          <div class="input-row">
+            <label>Household net annual ($)</label>
+            <input type="number" id="netAnnual" value="151700" step="1000" />
+          </div>
+          <div class="input-row">
+            <label>Monthly fixed expenses ($)</label>
+            <input type="number" id="fixedMonthly" value="10790" step="100" />
+          </div>
+          <div class="input-row">
+            <label>Emergency fund ($)</label>
+            <input type="number" id="emergency" value="18000" step="500" />
+          </div>
+          <div class="input-row">
+            <label>Credit card balance ($)</label>
+            <input type="number" id="ccBalance" value="6000" step="500" />
+          </div>
+          <div class="input-row">
+            <label>Total credit limit ($)</label>
+            <input type="number" id="ccLimit" value="28000" step="1000" />
+          </div>
+          <div class="input-row">
+            <label>Starting credit score</label>
+            <input type="number" id="startScore" value="755" step="5" min="350" max="850"/>
+          </div>
+        </details>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: Results -->
+    <div class="results">
+
+      <div class="verdict" id="verdict">
+        <div class="verdict-eyebrow">The Verdict</div>
+        <div class="verdict-text" id="verdictText">Calculating…</div>
+        <div class="verdict-sub" id="verdictSub"></div>
+        <div class="verdict-disclaimer">A directional read, not financial advice. Run the actual numbers with your advisor.</div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Year 1 Cash Hit</div>
+          <div class="stat-value warn" id="y1cash">—</div>
+          <div class="stat-sub">Above your current life</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Breaking Point</div>
+          <div class="stat-value" id="breakingMonth">—</div>
+          <div class="stat-sub" id="breakingSub">when the math snaps</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Year 5 Credit</div>
+          <div class="stat-value" id="y5score">—</div>
+          <div class="stat-sub" id="scoreSub">from your starting score</div>
+        </div>
+      </div>
+
+      <div class="chart-block">
+        <div class="chart-title">Cash position over five years</div>
+        <div class="chart-sub">How much in the black or in the red, year by year</div>
+        <div class="chart">
+          <svg id="cashChart" viewBox="0 0 600 220" width="100%" height="220" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </div>
+
+      <div class="chart-block">
+        <div class="chart-title">Credit score trajectory</div>
+        <div class="chart-sub">Where your FICO score lands as the math unfolds</div>
+        <div class="chart">
+          <svg id="scoreChart" viewBox="0 0 600 180" width="100%" height="180" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </div>
+
+      <div class="insight" id="insight">
+        <div class="insight-label">The catch</div>
+        <div class="insight-body" id="insightBody"></div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="footer">
+    <p style="margin-bottom: 10px;"><strong style="color: var(--ink-soft); font-style: normal;">This is decision-support, not financial advice.</strong> Numbers are commonly cited industry estimates and your specific situation will differ. Verify with your financial advisor, CPA, or bank before acting on anything you see here.</p>
+    <p style="margin-bottom: 10px;">Every number you enter stays in your browser. <strong style="color: var(--ink-soft); font-style: normal;">Nothing is sent anywhere.</strong> Close the tab and it's gone.</p>
+    <p>Anchored to: Yale Budget Lab tariff modeling (Mar 2026), CareScout Cost of Care Survey (2025), Federal Reserve G.19 (Apr 2026), LendingTree Cost of Raising a Child (2025), NAR home price data (Apr 2026), Bureau of Labor Statistics. See the Sources &amp; Caveats document for the full grading of every number used.</p>
+  </div>
+
+</div>
+
+<script>
+// ============================================================================
+// SCENARIO DEFINITIONS — research-grounded base costs
+// ============================================================================
+
+const SCENARIOS = {
+  kid: {
+    name: 'Another kid',
+    baseY1: 23400,            // year 1 cash hit before levers
+    annualOngoing: 22500,     // year 2+ ongoing extra cost
+    inflation: 0.03,          // annual increase
+    breakingDefault: 14,
+    levers: [
+      { id: 'leaveWeeks',     name: 'Paid parental leave (weeks)',
+        min: 0, max: 12, value: 0, step: 1,
+        format: v => `${v} wk`,
+        help: 'Each paid week is real money. Most US employers offer 0–6.'},
+      { id: 'carDelay',       name: 'Months you delay the bigger car',
+        min: 0, max: 36, value: 0, step: 1,
+        format: v => `${v} mo`,
+        help: 'A roof rack and a Diono Radian buy you time. Each month saves $520.'},
+      { id: 'monthlyCuts',    name: 'Monthly discretionary cuts ($/mo)',
+        min: 0, max: 500, value: 0, step: 25,
+        format: v => `$${v}`,
+        help: 'Subscriptions, delivery, the small leaks. $200/mo = $12k over 5 years.'},
+      { id: 'incomeBump',     name: 'New annual income (raise/side hustle)',
+        min: 0, max: 50000, value: 0, step: 1000,
+        format: v => `$${v.toLocaleString()}`,
+        help: 'A promotion, side income, or partner returning to work full-time.'}
+    ],
+    insightFn: (state) => {
+      if (state.y5cash > -10000) return "You've built genuine margin. The decision works on multiple paths, not just one.";
+      if (state.leaveWeeks === 0 && state.carDelay === 0)
+        return "Two single moves change the picture more than anything else: ask Marco's HR about paid leave (free), and stretch the current car eighteen months. Each is worth roughly $10k.";
+      if (state.carDelay > 18 && state.monthlyCuts >= 200)
+        return "You're playing this smart. Most families never make these specific moves — and most are $40k poorer at year five for it.";
+      return "You're closer than you think. The breaking-point month is the moment everything tips. Plan for that month, not the average.";
+    }
+  },
+  parent: {
+    name: 'Mom moves in',
+    baseY1: 41000,
+    annualOngoing: 32000,
+    inflation: 0.04,
+    breakingDefault: 36,
+    levers: [
+      { id: 'aideHours',      name: 'Weekly paid aide hours',
+        min: 0, max: 40, value: 20, step: 5,
+        format: v => `${v} hr/wk`,
+        help: 'Median ~$35/hr nationally per CareScout 2025; varies $24-42/hr by state.'},
+      { id: 'partTime',       name: 'Months one parent stays part-time',
+        min: 0, max: 60, value: 60, step: 6,
+        format: v => `${v} mo`,
+        help: 'Each year part-time costs ~20% of that parent\'s income, plus retirement compounding.'},
+      { id: 'monthlyCuts',    name: 'Monthly discretionary cuts ($/mo)',
+        min: 0, max: 500, value: 0, step: 25,
+        format: v => `$${v}`,
+        help: 'Reclaiming ground anywhere helps offset the ongoing drain.'},
+      { id: 'incomeBump',     name: 'New annual income to offset',
+        min: 0, max: 50000, value: 0, step: 1000,
+        format: v => `$${v.toLocaleString()}`,
+        help: 'Other parent picks up extra hours, or family contribution.'}
+    ],
+    insightFn: (state) => {
+      if (state.partTime <= 12)
+        return "Keeping both careers full-time is the single biggest protection of long-term wealth here. Even if it means more paid help.";
+      if (state.partTime >= 48 && state.incomeBump < 20000)
+        return "The cash flow looks survivable. The retirement math doesn't. Five years part-time costs ~$300k in lifetime earnings — the silent killer.";
+      return "This scenario rarely fails on monthly cash. It fails on retirement contributions and college savings that quietly stop. Watch those, not your checking account.";
+    }
+  },
+  layoff: {
+    name: 'AI layoff',
+    baseY1: 36000,
+    annualOngoing: 22000,
+    inflation: 0.02,
+    breakingDefault: 5,
+    levers: [
+      { id: 'severanceWeeks', name: 'Weeks of severance secured',
+        min: 0, max: 26, value: 12, step: 1,
+        format: v => `${v} wk`,
+        help: 'Most people accept the first offer. Negotiating up adds 2–8 weeks.'},
+      { id: 'searchMonths',   name: 'Months to land new role',
+        min: 1, max: 12, value: 6, step: 1,
+        format: v => `${v} mo`,
+        help: 'Senior tech roles take ~6 months in 2026. Aggressive search cuts to 3.'},
+      { id: 'newSalaryDelta', name: 'New role salary vs old (%)',
+        min: -30, max: 10, value: -15, step: 1,
+        format: v => `${v > 0 ? '+' : ''}${v}%`,
+        help: 'Returning roles average -15%. Some lateral, some permanent step-down.'},
+      { id: 'cobraVsAca',     name: 'Months on COBRA before switching to ACA',
+        min: 0, max: 6, value: 6, step: 1,
+        format: v => `${v} mo`,
+        help: 'COBRA is ~$1,800/mo. ACA is often half. Switch fast.'}
+    ],
+    insightFn: (state) => {
+      if (state.searchMonths <= 4 && state.severanceWeeks >= 16)
+        return "You played this well. Severance buys runway, fast search ends the bleed. Most people lose 6 months to despair before they start looking.";
+      if (state.cobraVsAca >= 4)
+        return "Switching from COBRA to ACA in month 1 instead of month 6 saves ~$5,400. Most people don't know this is allowed.";
+      if (state.newSalaryDelta < -20)
+        return "A permanent 20% pay cut compounds. Over 5 years that's $130k in lifetime earnings. Negotiate the offer hard, even if you're tired.";
+      return "Layoffs are a 3-year event, not a 6-month one. The credit damage from months 4–9 affects your next mortgage refi, your next car loan, and your insurance.";
+    }
+  },
+  house: {
+    name: 'Bigger house',
+    baseY1: 79000,
+    annualOngoing: 32000,
+    inflation: 0.025,
+    breakingDefault: 1,
+    levers: [
+      { id: 'priceGap',       name: 'New home price minus current ($k)',
+        min: 50, max: 500, value: 260, step: 10,
+        format: v => `$${v}k`,
+        help: 'The bigger the trade-up, the harder the rate math hits.'},
+      { id: 'newRate',        name: 'New mortgage rate (%)',
+        min: 4.5, max: 8.5, value: 7.0, step: 0.1,
+        format: v => `${v.toFixed(1)}%`,
+        help: 'Each 1% on a $500k loan is roughly $300/month forever.'},
+      { id: 'monthlyCuts',    name: 'Monthly discretionary cuts ($/mo)',
+        min: 0, max: 1000, value: 0, step: 50,
+        format: v => `$${v}`,
+        help: 'Even aggressive cuts rarely save the math here.'},
+      { id: 'incomeBump',     name: 'New annual income required',
+        min: 0, max: 100000, value: 0, step: 5000,
+        format: v => `$${v.toLocaleString()}`,
+        help: 'How much more you\'d need to earn for this to work.'}
+    ],
+    insightFn: (state) => {
+      if (state.newRate <= 5.5 && state.priceGap < 200)
+        return "You found the only path: smaller upgrade or lower rate. Most families try to do this with neither, and the cascade is brutal.";
+      if (state.newRate >= 6.5 && state.incomeBump < 30000)
+        return "The math doesn't work. The honest answer for most pandemic-rate holders right now is: stay and renovate. A $80k addition is cheaper than a $260k trade-up.";
+      return "This is the most cash-intensive of the four scenarios. It also has the least flexibility — you can't undo it once it closes.";
+    }
+  }
+};
+
+// ============================================================================
+// STATE
+// ============================================================================
+
+let state = {
+  scenario: 'kid',
+  // sliders populated dynamically
+  netAnnual: 151700,
+  fixedMonthly: 10790,
+  emergency: 18000,
+  ccBalance: 6000,
+  ccLimit: 28000,
+  startScore: 755,
+};
+
+// ============================================================================
+// RENDER SLIDERS based on chosen scenario
+// ============================================================================
+
+function renderSliders() {
+  const cfg = SCENARIOS[state.scenario];
+  const container = document.getElementById('sliders');
+  container.innerHTML = '';
+  cfg.levers.forEach(lever => {
+    if (!(lever.id in state)) state[lever.id] = lever.value;
+    const row = document.createElement('div');
+    row.className = 'slider-row';
+    row.innerHTML = `
+      <div class="slider-header">
+        <div class="slider-name">${lever.name}</div>
+        <div class="slider-value" id="val-${lever.id}">${lever.format(state[lever.id])}</div>
+      </div>
+      <div class="slider-help">${lever.help}</div>
+      <input type="range" id="slider-${lever.id}"
+             min="${lever.min}" max="${lever.max}" step="${lever.step}"
+             value="${state[lever.id]}" />
+    `;
+    container.appendChild(row);
+    const input = row.querySelector('input');
+    const valEl = row.querySelector(`#val-${lever.id}`);
+    input.addEventListener('input', e => {
+      state[lever.id] = parseFloat(e.target.value);
+      valEl.textContent = lever.format(state[lever.id]);
+      compute();
+    });
+  });
+}
+
+// ============================================================================
+// COMPUTE — given current state, return projection
+// ============================================================================
+
+function computeProjection() {
+  const cfg = SCENARIOS[state.scenario];
+  const yearsCash = []; // cumulative cash position
+  const yearScores = [];
+
+  // Compute year 1 cash hit with levers
+  let y1Hit = cfg.baseY1;
+  let y1Income = 0;
+  let ongoingMod = 0;
+
+  if (state.scenario === 'kid') {
+    y1Hit -= state.leaveWeeks * 1100;            // ~$1,100/wk paid leave gain
+    y1Income += state.incomeBump;
+    ongoingMod -= state.monthlyCuts * 12;        // monthly cuts reduce ongoing cost
+    ongoingMod -= state.incomeBump;
+    // car delay: $520/mo savings until you replace, then payment kicks in
+    // Year 2 baseline assumes you replaced. With delay > 12, you save $6240*(delay-12)/12 in y2
+  }
+  if (state.scenario === 'parent') {
+    // aide rate $35/hr median per CareScout 2025
+    const aideAnnual = state.aideHours * 35 * 50; // $35/hr * 50 wks
+    const partTimeLost = (state.partTime / 12) * 18000;
+    y1Hit = aideAnnual + 12000 + 6000 + (state.partTime > 0 ? Math.min(state.partTime, 12)/12 * 18000 : 0);
+    ongoingMod = -state.monthlyCuts * 12 - state.incomeBump;
+  }
+  if (state.scenario === 'layoff') {
+    const grossAnnual = state.netAnnual * 1.35; // approximate gross
+    const monthlyGross = grossAnnual / 12;
+    const severanceMonths = state.severanceWeeks / 4.33;
+    const lostIncomeMonths = Math.max(0, state.searchMonths - severanceMonths);
+    y1Hit = (lostIncomeMonths * monthlyGross * 0.7) + // 70% net
+            (state.cobraVsAca * 1800 + (6 - state.cobraVsAca) * 800); // COBRA vs ACA
+    ongoingMod = -grossAnnual * (state.newSalaryDelta / 100) * 0.7; // permanent salary delta
+  }
+  if (state.scenario === 'house') {
+    const newLoan = state.priceGap * 1000 * 0.8; // 80% LTV
+    const monthlyP_I = newLoan * (state.newRate/100/12) / (1 - Math.pow(1 + state.newRate/100/12, -360));
+    const oldP_I = 1194; // baseline
+    const monthlyDelta = monthlyP_I - oldP_I + 350; // tax/ins delta
+    y1Hit = 28000 + 12000 + monthlyDelta * 12;
+    ongoingMod = monthlyDelta * 12 - state.monthlyCuts * 12 - state.incomeBump;
+  }
+
+  // Build 5-year cumulative cash
+  let cumulative = state.emergency - y1Hit + y1Income;
+  yearsCash.push(state.emergency); // year 0
+  yearsCash.push(cumulative);
+
+  for (let y = 2; y <= 5; y++) {
+    let yearOngoing = (cfg.annualOngoing + ongoingMod) * Math.pow(1 + cfg.inflation, y - 1);
+    // Special: in kid scenario, car delay affects year 2 specifically
+    if (state.scenario === 'kid' && y === 2 && state.carDelay > 0) {
+      yearOngoing -= Math.min(state.carDelay, 12) * 520;
+    }
+    if (state.scenario === 'kid' && y === 3 && state.carDelay > 12) {
+      yearOngoing -= Math.min(state.carDelay - 12, 12) * 520;
+    }
+    cumulative -= yearOngoing;
+    yearsCash.push(cumulative);
+  }
+
+  // Credit scores by year — based on cumulative cash relative to credit limit
+  yearScores.push(state.startScore);
+  for (let y = 1; y <= 5; y++) {
+    const cashAtYear = yearsCash[y];
+    let ccDebt = state.ccBalance;
+    if (cashAtYear < 0) ccDebt += Math.abs(cashAtYear);
+    const util = Math.min(ccDebt / state.ccLimit, 1.5);
+    let scoreImpact = 0;
+    if (util < 0.10) scoreImpact = 0;
+    else if (util < 0.30) scoreImpact = -10;
+    else if (util < 0.50) scoreImpact = -30;
+    else if (util < 0.70) scoreImpact = -55;
+    else if (util < 0.90) scoreImpact = -80;
+    else scoreImpact = -110;
+    yearScores.push(Math.max(450, state.startScore + scoreImpact));
+  }
+
+  // Breaking month: when does it tip?
+  let breakingMonth = null;
+  let runningCash = state.emergency;
+  const monthlyHit = y1Hit / 12;
+  for (let m = 1; m <= 60; m++) {
+    runningCash -= monthlyHit;
+    if (m > 12) {
+      runningCash -= (cfg.annualOngoing + ongoingMod) / 12;
+    }
+    if (runningCash < 0 && breakingMonth === null) {
+      breakingMonth = m;
+      break;
+    }
+  }
+  if (breakingMonth === null) breakingMonth = 60;
+
+  return {
+    y1Hit,
+    y5cash: yearsCash[5],
+    y5score: yearScores[5],
+    yearsCash,
+    yearScores,
+    breakingMonth
+  };
+}
+
+// ============================================================================
+// RENDER
+// ============================================================================
+
+function compute() {
+  // Sync from input fields
+  ['netAnnual', 'fixedMonthly', 'emergency', 'ccBalance', 'ccLimit', 'startScore'].forEach(k => {
+    const el = document.getElementById(k);
+    if (el) state[k] = parseFloat(el.value) || 0;
+  });
+
+  const proj = computeProjection();
+
+  // Verdict logic
+  const verdictEl = document.getElementById('verdict');
+  const vText = document.getElementById('verdictText');
+  const vSub = document.getElementById('verdictSub');
+  verdictEl.classList.remove('go', 'caution', 'stop');
+
+  if (proj.y5cash > -10000 && proj.y5score >= 700 && proj.breakingMonth >= 36) {
+    verdictEl.classList.add('go');
+    vText.textContent = 'Afford comfortably';
+    vSub.textContent = 'You have margin. The decision works on multiple paths, not just one.';
+  } else if (proj.y5cash > -50000 && proj.y5score >= 660) {
+    verdictEl.classList.add('caution');
+    vText.textContent = 'Afford with conditions';
+    vSub.textContent = 'The math works only if your levers hold. Plan for the breaking-point month.';
+  } else if (proj.y5cash > -120000) {
+    verdictEl.classList.add('caution');
+    vText.textContent = 'Survive with damage';
+    vSub.textContent = 'Affordable but expensive. Credit drops. Recovery takes years.';
+  } else {
+    verdictEl.classList.add('stop');
+    vText.textContent = 'Cannot afford as stated';
+    vSub.textContent = 'The math fails. You\'ll need different inputs — more income, lower cost, or both.';
+  }
+
+  // Stats
+  document.getElementById('y1cash').textContent = '$' + Math.round(proj.y1Hit).toLocaleString();
+  document.getElementById('breakingMonth').textContent =
+    proj.breakingMonth >= 60 ? 'None in 5y' : `Mo. ${proj.breakingMonth}`;
+  document.getElementById('breakingSub').textContent =
+    proj.breakingMonth >= 60 ? 'You stay above water' : 'when emergency fund runs dry';
+
+  const scoreEl = document.getElementById('y5score');
+  scoreEl.textContent = Math.round(proj.y5score);
+  scoreEl.classList.remove('warn', 'good');
+  if (proj.y5score >= 720) scoreEl.classList.add('good');
+  else if (proj.y5score < 660) scoreEl.classList.add('warn');
+  document.getElementById('scoreSub').textContent =
+    `${proj.y5score - state.startScore >= 0 ? '+' : ''}${Math.round(proj.y5score - state.startScore)} from today`;
+
+  // Insight
+  document.getElementById('insightBody').textContent =
+    SCENARIOS[state.scenario].insightFn({ ...state, ...proj });
+
+  // Charts
+  drawCashChart(proj.yearsCash);
+  drawScoreChart(proj.yearScores);
+}
+
+// ============================================================================
+// SVG CHARTS
+// ============================================================================
+
+function drawCashChart(values) {
+  const svg = document.getElementById('cashChart');
+  const W = 600, H = 220, PAD = { l: 60, r: 24, t: 16, b: 32 };
+  const innerW = W - PAD.l - PAD.r;
+  const innerH = H - PAD.t - PAD.b;
+  const min = Math.min(...values, 0);
+  const max = Math.max(...values, 1);
+  const range = max - min || 1;
+
+  const x = i => PAD.l + (i / (values.length - 1)) * innerW;
+  const y = v => PAD.t + (1 - (v - min) / range) * innerH;
+  const yZero = y(0);
+
+  let g = '';
+  // Grid lines
+  for (let i = 0; i <= 4; i++) {
+    const yp = PAD.t + (i / 4) * innerH;
+    const v = max - (i / 4) * range;
+    g += `<line x1="${PAD.l}" y1="${yp}" x2="${W - PAD.r}" y2="${yp}" stroke="#D4CCB8" stroke-width="1" stroke-dasharray="2,2"/>`;
+    g += `<text x="${PAD.l - 8}" y="${yp + 4}" text-anchor="end" font-family="Manrope" font-size="10" fill="#8B8580">$${(v / 1000).toFixed(0)}k</text>`;
+  }
+  // Zero line
+  if (min < 0) g += `<line x1="${PAD.l}" y1="${yZero}" x2="${W - PAD.r}" y2="${yZero}" stroke="#1B1B1B" stroke-width="1"/>`;
+  // Labels
+  ['Y0', 'Y1', 'Y2', 'Y3', 'Y4', 'Y5'].forEach((lbl, i) => {
+    g += `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-family="Manrope" font-size="10" fill="#8B8580">${lbl}</text>`;
+  });
+  // Area fill (split positive/negative)
+  let pathD = `M ${x(0)} ${yZero}`;
+  values.forEach((v, i) => { pathD += ` L ${x(i)} ${y(v)}`; });
+  pathD += ` L ${x(values.length - 1)} ${yZero} Z`;
+
+  // Determine area color based on final value
+  const finalVal = values[values.length - 1];
+  const areaColor = finalVal >= 0 ? '#2D5F4C' : '#A23B2D';
+  g += `<path d="${pathD}" fill="${areaColor}" fill-opacity="0.12"/>`;
+
+  // Line
+  let lineD = '';
+  values.forEach((v, i) => { lineD += (i === 0 ? 'M ' : ' L ') + x(i) + ' ' + y(v); });
+  g += `<path d="${lineD}" fill="none" stroke="${areaColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // Points
+  values.forEach((v, i) => {
+    g += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${areaColor}" stroke="#FFFEFB" stroke-width="2"/>`;
+  });
+  // Final value label
+  const lastX = x(values.length - 1);
+  const lastY = y(finalVal);
+  g += `<text x="${lastX - 8}" y="${lastY - 12}" text-anchor="end" font-family="Fraunces" font-style="italic" font-size="13" font-weight="600" fill="${areaColor}">$${(finalVal / 1000).toFixed(0)}k</text>`;
+
+  svg.innerHTML = g;
+}
+
+function drawScoreChart(values) {
+  const svg = document.getElementById('scoreChart');
+  const W = 600, H = 180, PAD = { l: 60, r: 24, t: 16, b: 32 };
+  const innerW = W - PAD.l - PAD.r;
+  const innerH = H - PAD.t - PAD.b;
+  const min = 580;
+  const max = 820;
+  const range = max - min;
+
+  const x = i => PAD.l + (i / (values.length - 1)) * innerW;
+  const y = v => PAD.t + (1 - (v - min) / range) * innerH;
+
+  let g = '';
+  // Bands: poor / fair / good / great
+  const bands = [
+    { from: 580, to: 670, color: '#A23B2D', label: 'fair' },
+    { from: 670, to: 740, color: '#C97B3D', label: 'good' },
+    { from: 740, to: 820, color: '#2D5F4C', label: 'great' },
+  ];
+  bands.forEach(b => {
+    const yTop = y(b.to), yBot = y(b.from);
+    g += `<rect x="${PAD.l}" y="${yTop}" width="${innerW}" height="${yBot - yTop}" fill="${b.color}" fill-opacity="0.06"/>`;
+    g += `<text x="${W - PAD.r - 4}" y="${(yTop + yBot) / 2 + 3}" text-anchor="end" font-family="Fraunces" font-style="italic" font-size="10" fill="${b.color}" opacity="0.75">${b.label}</text>`;
+  });
+  // Grid
+  [600, 660, 720, 780].forEach(v => {
+    const yp = y(v);
+    g += `<line x1="${PAD.l}" y1="${yp}" x2="${W - PAD.r}" y2="${yp}" stroke="#D4CCB8" stroke-width="0.5" stroke-dasharray="2,2"/>`;
+    g += `<text x="${PAD.l - 8}" y="${yp + 4}" text-anchor="end" font-family="Manrope" font-size="10" fill="#8B8580">${v}</text>`;
+  });
+  // Labels
+  ['Today', 'Y1', 'Y2', 'Y3', 'Y4', 'Y5'].forEach((lbl, i) => {
+    g += `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-family="Manrope" font-size="10" fill="#8B8580">${lbl}</text>`;
+  });
+  // Line
+  let lineD = '';
+  values.forEach((v, i) => { lineD += (i === 0 ? 'M ' : ' L ') + x(i) + ' ' + y(v); });
+  g += `<path d="${lineD}" fill="none" stroke="#1B1B1B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // Points colored by band
+  values.forEach((v, i) => {
+    let color = '#1B1B1B';
+    if (v < 670) color = '#A23B2D';
+    else if (v < 740) color = '#C97B3D';
+    else color = '#2D5F4C';
+    g += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${color}" stroke="#FFFEFB" stroke-width="2"/>`;
+  });
+  // Final label
+  const last = values[values.length - 1];
+  const lastX = x(values.length - 1), lastY = y(last);
+  g += `<text x="${lastX - 8}" y="${lastY - 12}" text-anchor="end" font-family="Fraunces" font-style="italic" font-size="13" font-weight="600" fill="#1B1B1B">${Math.round(last)}</text>`;
+
+  svg.innerHTML = g;
+}
+
+// ============================================================================
+// INIT
+// ============================================================================
+
+document.querySelectorAll('.scenario-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.scenario-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.scenario = btn.dataset.scenario;
+    // Reset scenario-specific keys
+    Object.keys(state).forEach(k => {
+      if (!['scenario','netAnnual','fixedMonthly','emergency','ccBalance','ccLimit','startScore'].includes(k)) {
+        delete state[k];
+      }
+    });
+    renderSliders();
+    compute();
+  });
+});
+
+['netAnnual', 'fixedMonthly', 'emergency', 'ccBalance', 'ccLimit', 'startScore'].forEach(k => {
+  document.getElementById(k).addEventListener('input', compute);
+});
+
+renderSliders();
+compute();
+</script>
+
+</body>
+</html>
