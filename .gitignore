@@ -19,9 +19,11 @@ node_modules/
 npm-debug.log
 yarn-error.log
 
-# Build artifacts
-dist/
+# Build artifacts (but keep dist/ — it's the packaged release)
 build/
+
+# Don't ignore dist — it's the release
+!dist/
 
 # Temp / scratch
 tmp/
